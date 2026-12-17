@@ -74,6 +74,21 @@ jobs:
           assert s.count(marker)==1
           p.write_text(s.replace(marker, marker+'\n'+'grep -q "uint16_t pci_mrrs;" ../UniXNU-sheng/drivers/Ath12kWifi/include/nw_abi.h'))
           PY
+          cpu="$work/UniXNU/drivers/ArmCpu"
+          cpu_rev=6cbd162015e59ea2c547e7318fe39e50a70b0356
+          git -C "$cpu" fetch -q --depth=1 https://github.com/zus12873/ArmCpu.git "$cpu_rev"
+          git -C "$cpu" checkout -q --detach "$cpu_rev"
+          git -C "$work/UniXNU" add -- drivers/ArmCpu
+          test "$(git -C "$work/UniXNU" rev-parse :drivers/ArmCpu)" = "$cpu_rev"
+          python3 - "$work/UniXNU-sheng/package/CpuFreqProbe.cpp" <<'PY'
+          from pathlib import Path
+          import sys
+          p=Path(sys.argv[1])
+          s=p.read_text()
+          hook='if (&sheng_wifi_awdl_panel_power) sheng_wifi_awdl_panel_power(panelOff ? 0 : 1);'
+          assert s.count(hook)==1 and s.count('sheng_wifi_awdl_panel_power')==3
+          p.write_text(s.replace(hook,'(void)0; // No optional AWDL panel callback in this device tree.'))
+          PY
           pin UniXNU-sheng/drivers/ShengUfs zus12873/ShengUfs e4bff387a000764cef28fe9b5b56931f844a2d51
           pin UniXNU/drivers/RamBlock zus12873/RamBlock e073e0609c52d11b3e5980c9dc606ab11c2841c0
           git -C "$work/UniXNU" apply --exclude='docs/*' "$PWD/bundle/patches/core.patch"
