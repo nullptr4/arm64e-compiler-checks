@@ -106,6 +106,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          flags=$(sed -n 's/^EXTRA_CFLAGS=${XNU_EXTRA_CFLAGS:-\(.*\)}$/\1/p' scripts/build-xnu-4k-baseline.sh)
+          test -n "$flags"
+          export XNU_EXTRA_CFLAGS="$flags -fmacro-prefix-map=$PWD/out/sheng/macos-27.3-26C5035r/sheng_macos/tree/.cache/xnu-work/= -fmacro-prefix-map=$GITHUB_WORKSPACE/="
           ./unixnu defconfig sheng_macos_defconfig -D ../board --os macos-27
           ./unixnu build kernel -D ../board --os macos-27 -j 3
           kernel=out/sheng/macos-27.3-26C5035r/sheng_macos/kernel/kernel.macho
@@ -127,4 +130,6 @@ jobs:
           df -h .
           if [ -d core/out ]; then
             find core/out -name '*.log' -exec grep -H -m 4 'error:' {} + | head -40 || true
+            find core/out -name 'mach.development.bcm2837' -type f -exec xcrun size -m {} \; | head -65 || true
+            find core/out -name 'mach.development.bcm2837' -type f -exec strings {} \; | grep -c '/Users/runner/' || true
           fi
