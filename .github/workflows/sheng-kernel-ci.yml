@@ -57,6 +57,11 @@ jobs:
           abi['methods'][key] = 461
           abi['prototypes'][key] = 'bool finfoSupportIOSharedQueue()'
           abi['names'][key] = abi['names'].pop('opaque461')
+          import tomllib
+          profile = tomllib.loads(pathlib.Path('core/profiles/os/macos-27.3-26C5035r/profile.toml').read_text())
+          assert profile['kernel']['prelink']['kernelcache_sha256'] == 'd1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9'
+          assert abi['bindings']['_native_legacy_vsync_notify'] == '0xfffffe000ac2e678'
+          abi['bindings']['_native_legacy_relbufinfo_notify_dispatch'] = '0xfffffe000ac2e780'
           fixture.write_text(json.dumps(abi, indent=1) + '\n')
           generator = scripts / 'build-gop-legacy-display-27.py'
           text = generator.read_text()
