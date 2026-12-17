@@ -104,6 +104,16 @@ jobs:
           git -C "$touch_dir" checkout -q --detach "$touch_rev"
           git -C "$board" add -- drivers/ShengNovatekTouch
           grep -q NVT_REBUILD_HEAL "$touch_dir/NvtTouchCore.h"
+          for driver in QcaBluetooth ShengHidInput; do
+            sha=$(git -C "$board" rev-parse "$compat:drivers/$driver")
+            repo="$board/drivers/$driver"
+            git -C "$repo" fetch -q --depth=1 "https://github.com/zus12873/$driver.git" "$sha"
+            git -C "$repo" checkout -q --detach "$sha"
+            git -C "$board" add -- "drivers/$driver"
+            test "$(git -C "$board" rev-parse ":drivers/$driver")" = "$sha"
+          done
+          grep -q qbt_set_wifi_coex "$board/drivers/QcaBluetooth/include/qbt.h"
+          grep -q native_hid_pen_report "$board/drivers/ShengHidInput/NativeHidInput.cpp"
           pin UniXNU-sheng/drivers/ShengUfs zus12873/ShengUfs e4bff387a000764cef28fe9b5b56931f844a2d51
           pin UniXNU/drivers/RamBlock zus12873/RamBlock e073e0609c52d11b3e5980c9dc606ab11c2841c0
           git -C "$work/UniXNU" apply --exclude='docs/*' "$PWD/bundle/patches/core.patch"
