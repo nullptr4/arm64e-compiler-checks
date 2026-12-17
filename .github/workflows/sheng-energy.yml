@@ -89,6 +89,13 @@ jobs:
           assert s.count(hook)==1 and s.count('sheng_wifi_awdl_panel_power')==3
           p.write_text(s.replace(hook,'(void)0; // No optional AWDL panel callback in this device tree.'))
           PY
+          board="$work/UniXNU-sheng"
+          compat=25d8b33d33b6cc6dc2d2e89f2f6f9289558c9116
+          git -C "$board" fetch -q --depth=1 https://github.com/zus12873/UniXNU-sheng.git "$compat"
+          git -C "$board" restore --source="$compat" --worktree -- package/{KeyStoreProbe.cpp,AksDiagExport.h,KeyboardProbe.cpp,KeyboardLink.h,KeyboardTrace.h,KeyboardCover.cpp,KeyboardService.h} patches/xnu-12377/sheng-cpu-sched-ccidx.patch
+          printf '\n%s\n' sheng-cpu-sched-ccidx.patch >> "$board/patches/xnu-12377/series"
+          grep -q 'void native_aks_call_detail' "$board/package/KeyStoreProbe.cpp"
+          grep -q 'void sheng_kb_backlight_apply' "$board/package/KeyboardProbe.cpp"
           pin UniXNU-sheng/drivers/ShengUfs zus12873/ShengUfs e4bff387a000764cef28fe9b5b56931f844a2d51
           pin UniXNU/drivers/RamBlock zus12873/RamBlock e073e0609c52d11b3e5980c9dc606ab11c2841c0
           git -C "$work/UniXNU" apply --exclude='docs/*' "$PWD/bundle/patches/core.patch"
