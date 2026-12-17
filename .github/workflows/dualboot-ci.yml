@@ -1,0 +1,77 @@
+name: sheng integration test
+on:
+  push:
+    paths: ['.github/workflows/dualboot-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  images:
+    runs-on: macos-26
+    timeout-minutes: 300
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      UNIXNU_IPSW_JOBS: 16
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Tools
+        run: |
+          brew install dtc llvm lld llvm@22 lld@22 cmake mtools ninja glslang shaderc spirv-tools bison pkgconf rustup unifdef openssl@3 zstd blacktop/tap/ipsw
+          rustup toolchain install 1.98.0 --profile minimal --component rust-src
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
+      - name: Prepare pinned dual boot profile
+        run: |
+          git init bundle
+          git -C bundle fetch --depth 1 https://github.com/Skylarrkuo/sheng-macos-dualboot-public.git 89f4387f35dcf2d48d4ab8a5fb769699f96b215a
+          git -C bundle checkout --detach FETCH_HEAD
+          echo 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVDekNDQW5PZ0F3SUJBZ0lVQ3Z2RHhjZU14dzBuUFNCaHgwcG1SczNseU1Fd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0ZURVRNQkVHQTFVRUF3d0tjMlZsWkMxaWRXbHNaREFlRncweU5qRXlNVGN3TWpRd01USmFGdzB5TnpBegpNVGN3TWpRd01USmFNQlV4RXpBUkJnTlZCQU1NQ25ObFpXUXRZblZwYkdRd2dnR2lNQTBHQ1NxR1NJYjNEUUVCCkFRVUFBNElCandBd2dnR0tBb0lCZ1FDK3d6MVpYUGFUOUVQTFdOaVVoWi9NZW43VHpHTjNPZTFvWEs5Y05IQVcKbkl5U0d3ZEFPQ3Zra0tjbjYwc0Z4dzk3TGw0NG1TRDhtQi9HZDJjZWx4QmtPZ2NhdzRkVXpxaXVBOWl0TEJBKworYXpsb1pEalI2L2RpSWZYRklOdDJCc1o0bHQ1TWxFWlQrVzgvS3JWdlA3VXJRdG5UdVBPZEY3Um5nMVVGOURUCkZ6dFk0QmsyOHZabE1lbndBQlhHaDBKM2tKWS92SHprQ2dxSTBsT1FoL0Z3N2ZRb1lWTVRRZ0pnbjU1WTdCb1QKdE1aSytrbzlMSWxNdllTb0laSlJiYjVRWHZUbTU5cUdVVnpLUkl2SkxHOWs1Q0txL2lWTEUydFBpNTh2UXFXUQpldDd4T25YN0tiWVBOSnUrVTczZFNEcFl5MWVGUkVmOFZWVEo4RTNFWWY2UEJnNmVVUTJRdDFXODBxcDNTMWd5CllOZXk0WFRpYTMwTFpSSkpUS0M4TXBxSTN5aXk0TS9iKyt1MGZIbDd5YzAvazlUNnBkQW1uVUxvTXVqajVqQUoKT1JIL3R0SVlzbUsyRTVDMW9FdXpaODZiS2FWNC92bGVUcHRZYXljbjh6eVJiK3duaTU3dHZlRU1tcmFaUlVYRwpkN1V2TkxCdmNEUGpWYVJUcExWZGswRUNBd0VBQWFOVE1GRXdIUVlEVlIwT0JCWUVGQlU1S2JmUkxjYWpiR3RWCkFSQTh0MWJIcW1FZU1COEdBMVVkSXdRWU1CYUFGQlU1S2JmUkxjYWpiR3RWQVJBOHQxYkhxbUVlTUE4R0ExVWQKRXdFQi93UUZNQU1CQWY4d0RRWUpLb1pJaHZjTkFRRUxCUUFEZ2dHQkFIWHllNm5CbVlCaFdSRng3MVUwVEIrSApQTzNSQk5mZ2pTSmhpaTVQKzNIVlJ0YU1mcjZxaHduVll3U1hkSG41ZTFsYUtudGwyOHhyWVYrVno1elBCdzNzCm4vWVdZbFUyNUpQeDZKS3h4bkttYy8wUEZTVVlaalV4WmNRd0VYaDN2c3BOS0FGN2NhTk5veENTenQ1Y0dJNlUKSDZyWG5UbWRzVmhYRzNZRlNvbW5PdjhqaFJjS2ZLVXN5Znhub0ZWVlRMME5udzNuTGhlWVpKRVpFTzZFaHFERgpyMWFBWEROUVk1ME9xeHM0Mi9IRXlSVmZ2cGFkdzBZUzRBU1RTM2hxYWdRWkJFOVFPdXN4ZnhHNHppei84ZFhBCnFnenNheXZFS0JTT2ozYk0vdUU1clk2M0FIOGFyN2FlNnRVMENYSXNVdHFQT3NGV2xVcUY0QzBkbC9vdU41Sm8KNEg2ei9sZEhVREFLL3V6Z1dINHp2S3hVdmEvQTlNN1FLNHJvbDhBNjFtaU9SMmM1NmV3TVd0ZUh0ODVjMy9udApUWjlrTTJneXFQOENEdWNTZXJZRVNIbkFSa0c5cHRydTZ2eXcwY1dFVHRpRlcxTk43VmtVeWxPbnc2Qlc3R1llCjZtM0p3UytaV0FMZ0xlNTVRWnVBaEcycDJTY0huYWtqZUZwYmpyL2N2UT09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -D > recipient.pem
+          mkdir encrypted
+          bash bundle/prepare-sources.sh "$RUNNER_TEMP/work"
+          python3 - "$RUNNER_TEMP/work/UniXNU-sheng/board.toml" <<'PY'
+          import sys,pathlib,tomllib
+          p=pathlib.Path(sys.argv[1])
+          s=p.read_text()
+          assert '0x180000000' in s.split('macos-27.3-26C5035r',1)[1]
+          i=s.index('0x180000000',s.index('macos-27.3-26C5035r'))
+          s=s[:i]+s[i:].replace('0x180000000','0x130000000',1)
+          cfg=tomllib.loads(s)['os_overrides']['macos-27.3-26C5035r']
+          assert cfg['userdata']==dict(target_partition='linux',capacity_bytes=124748038144)
+          assert cfg['payload']['adt']['owned_memory_size']=='0x130000000'
+          p.write_text(s)
+          PY
+          sed -i '' '/^bash .*prepare-sources.sh/d' bundle/build-macos.sh
+      - name: Build and verify linux target
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          export UNIXNU_UNIQUE_CHIP_ID=$(openssl rand -hex 8)
+          export UNIXNU_LAB_PASSWORD=$(openssl rand -hex 16)
+          echo "::add-mask::$UNIXNU_UNIQUE_CHIP_ID"
+          echo "::add-mask::$UNIXNU_LAB_PASSWORD"
+          printf '%s\n' "$UNIXNU_UNIQUE_CHIP_ID" "$UNIXNU_LAB_PASSWORD" > trial.txt
+          bash bundle/build-macos.sh "$RUNNER_TEMP/work" > build.log 2>&1
+      - name: Seal outputs
+        run: |
+          set -eo pipefail
+          t="$RUNNER_TEMP/work/UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos"
+          cp "$t"/{boot/boot.img,package.manifest.json,runtime/data.dbr,userdata/unixnu-root.json} .
+          root="$t/userdata/unixnu-root.img"
+          shasum -a 256 "$root" boot.img data.dbr > hashes.txt
+          ssl="$(brew --prefix openssl@3)/bin/openssl"
+          tar cf - trial.txt boot.img package.manifest.json data.dbr unixnu-root.json hashes.txt | "$ssl" cms -encrypt -binary -aes-256-cbc -outform DER -out encrypted/test.cms recipient.pem
+          zstd -T2 -3 -c "$root" | "$ssl" cms -encrypt -stream -binary -aes-256-cbc -outform DER recipient.pem | split -b 1024m -a 3 - encrypted/root.cms.part-
+      - name: Seal diagnostics
+        if: always() && hashFiles('build.log') != ''
+        run: |
+          "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -binary -aes-256-cbc -in build.log -outform DER -out encrypted/log.cms recipient.pem
+          cd encrypted && shasum -a 256 * > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: encrypted-integration
+          path: encrypted/
+          compression-level: 0
+          retention-days: 1
