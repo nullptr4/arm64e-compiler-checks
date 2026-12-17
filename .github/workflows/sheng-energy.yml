@@ -64,6 +64,16 @@ jobs:
           git -C "$wifi" submodule update --init --recursive --depth 1 --jobs 6
           test "$(git -C "$wifi" rev-parse HEAD)" = "$rev"
           grep -q 'uint16_t pci_mrrs;' "$wifi/include/nw_abi.h"
+          git -C "$work/UniXNU-sheng" add -- drivers/Ath12kWifi
+          test "$(git -C "$work/UniXNU-sheng" rev-parse :drivers/Ath12kWifi)" = "$rev"
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('bundle/build-macos.sh')
+          s=p.read_text()
+          marker='./unixnu fetch --os macos-27'
+          assert s.count(marker)==1
+          p.write_text(s.replace(marker, marker+'\n'+'grep -q "uint16_t pci_mrrs;" ../UniXNU-sheng/drivers/Ath12kWifi/include/nw_abi.h'))
+          PY
           pin UniXNU-sheng/drivers/ShengUfs zus12873/ShengUfs e4bff387a000764cef28fe9b5b56931f844a2d51
           pin UniXNU/drivers/RamBlock zus12873/RamBlock e073e0609c52d11b3e5980c9dc606ab11c2841c0
           git -C "$work/UniXNU" apply --exclude='docs/*' "$PWD/bundle/patches/core.patch"
