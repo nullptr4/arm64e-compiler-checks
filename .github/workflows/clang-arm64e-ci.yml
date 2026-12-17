@@ -1,0 +1,45 @@
+name: arm64e compiler checks
+on:
+  push:
+    paths: ['.github/workflows/clang-arm64e-ci.yml']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  compile:
+    runs-on: xcode-27
+    timeout-minutes: 8
+    steps:
+      - name: Compile arm64e object and compare authenticated null stores
+        shell: bash
+        run: |
+          set -euo pipefail
+          sw_vers
+          df -h .
+          cat >probe.c <<'EOF'
+          #if !__has_builtin(__builtin_xnu_type_summary)
+          #error missing XNU type summary builtin
+          #endif
+          struct record {
+            int * __ptrauth(2, 1, 1, "authenticates-null-values") authenticated;
+            int * __ptrauth(2, 1, 1) ordinary;
+          };
+          void sign_null(struct record *p) { p->authenticated = 0; }
+          void plain_null(struct record *p) { p->ordinary = 0; }
+          EOF
+          passed=0
+          for dev in /Applications/Xcode_27*.app/Contents/Developer; do
+            [ -d "$dev" ] || continue
+            export DEVELOPER_DIR="$dev"
+            xcodebuild -version
+            xcrun --sdk macosx --show-sdk-version
+            xcrun clang --version
+            if xcrun clang -target arm64e-apple-macos27.0 -O2 -c probe.c -o probe.o &&
+               xcrun clang -target arm64e-apple-macos27.0 -O2 -S probe.c -o probe.s; then
+              file probe.o
+              cat probe.s
+              shasum -a 256 probe.o
+              echo "Compiled with $dev" >> "$GITHUB_STEP_SUMMARY"
+              passed=1
+            fi
+          done
+          test "$passed" = 1
