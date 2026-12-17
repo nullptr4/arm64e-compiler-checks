@@ -57,6 +57,13 @@ jobs:
           for project in UniXNU UniXNU-sheng NativeMetal; do
             git -C "$work/$project" submodule update --init --recursive --depth 1 --jobs 6
           done
+          wifi="$work/UniXNU-sheng/drivers/Ath12kWifi"
+          rev=9f32a5e3ea0f67072be63605d5d1c45edfe0416e
+          git -C "$wifi" fetch -q --depth=1 https://github.com/zus12873/Ath12kWifi.git "$rev"
+          git -C "$wifi" checkout -q --detach "$rev"
+          git -C "$wifi" submodule update --init --recursive --depth 1 --jobs 6
+          test "$(git -C "$wifi" rev-parse HEAD)" = "$rev"
+          grep -q 'uint16_t pci_mrrs;' "$wifi/include/nw_abi.h"
           pin UniXNU-sheng/drivers/ShengUfs zus12873/ShengUfs e4bff387a000764cef28fe9b5b56931f844a2d51
           pin UniXNU/drivers/RamBlock zus12873/RamBlock e073e0609c52d11b3e5980c9dc606ab11c2841c0
           git -C "$work/UniXNU" apply --exclude='docs/*' "$PWD/bundle/patches/core.patch"
