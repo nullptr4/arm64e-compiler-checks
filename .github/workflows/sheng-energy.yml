@@ -119,6 +119,33 @@ jobs:
           git -C "$work/UniXNU" apply --exclude='docs/*' "$PWD/bundle/patches/core.patch"
           git -C "$work/UniXNU-sheng" apply --exclude=porting.toml "$PWD/bundle/patches/device.patch"
           git -C "$work/UniXNU-sheng/drivers/ShengUfs" apply --exclude=README.md "$PWD/bundle/patches/sheng-ufs.patch"
+          (
+          cd "$work/UniXNU-sheng/drivers/ShengUfs"
+          git fetch -q --depth=1 https://github.com/zus12873/ShengUfs.git da1a072a0a17960b2c30723edfe952dbec1a5ff8
+          git restore --source=da1a072a0a17960b2c30723edfe952dbec1a5ff8 --worktree -- CompletionWait.h RootCommands.h SmmuTakeover.h NativeUfs.cpp tests
+          git apply --include=NativeUfs.cpp --include=tests/RootLayout.cpp "$GITHUB_WORKSPACE/bundle/patches/sheng-ufs.patch"
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+          p=Path('NativeUfs.cpp')
+          base=p.read_text()
+          def energy(name):
+              return subprocess.check_output(['git','show','e4bff387a000764cef28fe9b5b56931f844a2d51:'+name],text=True)
+          def block(src,start):
+              i=src.index(start)
+              return src[i:src.index('\n}',i)+2]+'\n'
+          hdr=energy('SmmuTakeover.h')
+          src=energy('NativeUfs.cpp')
+          helpers=hdr[hdr.index('static constexpr uint32_t kUfsCapAutoHibern8'):hdr.index('static inline uint32_t ufsAhitDecodeMs')]+block(hdr,'static inline uint32_t ufsAhitDecodeMs')
+          ah8=block(src,'// T2: UFSHCI Auto-Hibern8')+block(src,'extern "C" int native_ufs_ah8_control')
+          anchor='static bool hostBringUp (const char **why)'
+          call='      hostEnableInterrupt ();'
+          assert base.count(anchor)==base.count(call)==1 and 'hostConfigureAutoHibern8' not in base
+          assert 'native_ufs_rpmb_info' in base and 'native_ufs_rpmb_transfer' in base
+          p.write_text(base.replace(anchor,helpers+ah8+'\n'+anchor).replace(call,call+'\n      hostConfigureAutoHibern8 ();'))
+          PY
+          echo 'a54d7521485e0e3729d1b8f1b29fc83508a57a943f7471f5eb9a342a7c8dd46c  NativeUfs.cpp' | shasum -a 256 -c -
+          )
           echo "NATIVE_METAL_DIR=$work/NativeMetal" >> "$GITHUB_ENV"
           echo "UNIXNU_GPU_BACKEND=native" >> "$GITHUB_ENV"
           python3 - "$RUNNER_TEMP/work/UniXNU-sheng/board.toml" <<'PY'
