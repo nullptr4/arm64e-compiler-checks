@@ -1,0 +1,67 @@
+name: sheng macOS kernel build
+on:
+  push:
+    paths: ['.github/workflows/sheng-kernel-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: xcode-27
+    timeout-minutes: 100
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - name: Prepare host
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          df -h .
+          brew install llvm lld mtools dtc
+          if ! command -v unifdef; then
+            brew install unifdef
+            echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Check out pinned sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          checkout_source() {
+            git init -q "$1"
+            git -C "$1" remote add origin "https://github.com/$2.git"
+            git -C "$1" fetch --depth=1 origin "$3"
+            git -C "$1" checkout --detach "$3"
+            git -C "$1" submodule update --init --recursive --depth 1 --jobs 4 || git -C "$1" submodule update --init --recursive --jobs 2
+          }
+          checkout_source core UniXNU/UniXNU f383c9fad229bee0e9b2161fd05c6eaf78bc858e
+          checkout_source board mccding/UniXNU-sheng cb28c7320913f7be4594d447c3f5886ba8ce4b81
+          python3 - <<'PY'
+          import hashlib, pathlib
+          patch = pathlib.Path('board/patches/xnu-12377/sheng-gpu-app-cryptex-view.patch')
+          data = patch.read_bytes().replace(b' volatile int native_gpu_bundle_system_view = 0;\n static void\n@@', b' volatile int native_gpu_bundle_system_view = 0;\n static int\n@@')
+          assert hashlib.sha256(data).hexdigest() == '2e3de6f529188e3485aec0d2fe5178659cf57dfbd7c00add34906b9849cc110f'
+          patch.write_bytes(data)
+          PY
+      - name: Build XNU from source
+        working-directory: core
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./unixnu defconfig sheng_macos_defconfig -D ../board --os macos-27
+          ./unixnu build kernel -D ../board --os macos-27 -j 3
+          find out -type f -name kernel.macho -exec shasum -a 256 {} +
+      - name: Report compiler errors
+        if: failure()
+        run: |
+          df -h .
+          if [ -d core/out ]; then
+            find core/out -name '*.log' -exec grep -H -m 4 'error:' {} + | head -40 || true
+          fi
