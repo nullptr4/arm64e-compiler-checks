@@ -72,6 +72,28 @@ jobs:
           compile(text, str(generator), 'exec')
           generator.write_text(text)
           PY
+      - name: Verify device firmware and locked network sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            python3 board/scripts/extract-files.py --device board && break
+            sleep 5
+          done
+          python3 board/scripts/extract-files.py --device board --check
+          cd board/drivers/Ath12kWifi
+          for name in linux freebsd; do
+            dest="deps/$name"
+            url=$(jq -er --arg name "$name" '.[$name].url' tools/source-lock.json)
+            sha=$(jq -er --arg name "$name" '.[$name].commit' tools/source-lock.json)
+            git init -q "$dest"
+            git -C "$dest" remote add origin "$url"
+            git -C "$dest" sparse-checkout init --cone
+            git -C "$dest" fetch --filter=blob:none --depth 1 origin "$sha"
+            git -C "$dest" checkout --detach FETCH_HEAD
+          done
+          python3 tools/fetch-sources.py
+          python3 tools/fetch-sources.py --check
       - name: Build XNU from source
         working-directory: core
         env:
@@ -81,7 +103,19 @@ jobs:
           set -euo pipefail
           ./unixnu defconfig sheng_macos_defconfig -D ../board --os macos-27
           ./unixnu build kernel -D ../board --os macos-27 -j 3
-          find out -type f -name kernel.macho -exec shasum -a 256 {} +
+          kernel=out/sheng/macos-27.3-26C5035r/sheng_macos/kernel/kernel.macho
+          test -s "$kernel"
+          file "$kernel"
+          shasum -a 256 "$kernel"
+          echo 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVDekNDQW5PZ0F3SUJBZ0lVQ3Z2RHhjZU14dzBuUFNCaHgwcG1SczNseU1Fd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0ZURVRNQkVHQTFVRUF3d0tjMlZsWkMxaWRXbHNaREFlRncweU5qRXlNVGN3TWpRd01USmFGdzB5TnpBegpNVGN3TWpRd01USmFNQlV4RXpBUkJnTlZCQU1NQ25ObFpXUXRZblZwYkdRd2dnR2lNQTBHQ1NxR1NJYjNEUUVCCkFRVUFBNElCandBd2dnR0tBb0lCZ1FDK3d6MVpYUGFUOUVQTFdOaVVoWi9NZW43VHpHTjNPZTFvWEs5Y05IQVcKbkl5U0d3ZEFPQ3Zra0tjbjYwc0Z4dzk3TGw0NG1TRDhtQi9HZDJjZWx4QmtPZ2NhdzRkVXpxaXVBOWl0TEJBKworYXpsb1pEalI2L2RpSWZYRklOdDJCc1o0bHQ1TWxFWlQrVzgvS3JWdlA3VXJRdG5UdVBPZEY3Um5nMVVGOURUCkZ6dFk0QmsyOHZabE1lbndBQlhHaDBKM2tKWS92SHprQ2dxSTBsT1FoL0Z3N2ZRb1lWTVRRZ0pnbjU1WTdCb1QKdE1aSytrbzlMSWxNdllTb0laSlJiYjVRWHZUbTU5cUdVVnpLUkl2SkxHOWs1Q0txL2lWTEUydFBpNTh2UXFXUQpldDd4T25YN0tiWVBOSnUrVTczZFNEcFl5MWVGUkVmOFZWVEo4RTNFWWY2UEJnNmVVUTJRdDFXODBxcDNTMWd5CllOZXk0WFRpYTMwTFpSSkpUS0M4TXBxSTN5aXk0TS9iKyt1MGZIbDd5YzAvazlUNnBkQW1uVUxvTXVqajVqQUoKT1JIL3R0SVlzbUsyRTVDMW9FdXpaODZiS2FWNC92bGVUcHRZYXljbjh6eVJiK3duaTU3dHZlRU1tcmFaUlVYRwpkN1V2TkxCdmNEUGpWYVJUcExWZGswRUNBd0VBQWFOVE1GRXdIUVlEVlIwT0JCWUVGQlU1S2JmUkxjYWpiR3RWCkFSQTh0MWJIcW1FZU1COEdBMVVkSXdRWU1CYUFGQlU1S2JmUkxjYWpiR3RWQVJBOHQxYkhxbUVlTUE4R0ExVWQKRXdFQi93UUZNQU1CQWY4d0RRWUpLb1pJaHZjTkFRRUxCUUFEZ2dHQkFIWHllNm5CbVlCaFdSRng3MVUwVEIrSApQTzNSQk5mZ2pTSmhpaTVQKzNIVlJ0YU1mcjZxaHduVll3U1hkSG41ZTFsYUtudGwyOHhyWVYrVno1elBCdzNzCm4vWVdZbFUyNUpQeDZKS3h4bkttYy8wUEZTVVlaalV4WmNRd0VYaDN2c3BOS0FGN2NhTk5veENTenQ1Y0dJNlUKSDZyWG5UbWRzVmhYRzNZRlNvbW5PdjhqaFJjS2ZLVXN5Znhub0ZWVlRMME5udzNuTGhlWVpKRVpFTzZFaHFERgpyMWFBWEROUVk1ME9xeHM0Mi9IRXlSVmZ2cGFkdzBZUzRBU1RTM2hxYWdRWkJFOVFPdXN4ZnhHNHppei84ZFhBCnFnenNheXZFS0JTT2ozYk0vdUU1clk2M0FIOGFyN2FlNnRVMENYSXNVdHFQT3NGV2xVcUY0QzBkbC9vdU41Sm8KNEg2ei9sZEhVREFLL3V6Z1dINHp2S3hVdmEvQTlNN1FLNHJvbDhBNjFtaU9SMmM1NmV3TVd0ZUh0ODVjMy9udApUWjlrTTJneXFQOENEdWNTZXJZRVNIbkFSa0c5cHRydTZ2eXcwY1dFVHRpRlcxTk43VmtVeWxPbnc2Qlc3R1llCjZtM0p3UytaV0FMZ0xlNTVRWnVBaEcycDJTY0huYWtqZUZwYmpyL2N2UT09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -D > recipient.pem
+          "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -binary -aes-256-cbc -in "$kernel" -outform DER -out ../kernel.cms recipient.pem
+          shasum -a 256 ../kernel.cms
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-kernel
+          path: kernel.cms
+          retention-days: 1
+          if-no-files-found: error
       - name: Report compiler errors
         if: failure()
         run: |
