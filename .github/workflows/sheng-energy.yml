@@ -106,6 +106,15 @@ jobs:
       - name: Seal diagnostics
         if: always() && hashFiles('build.log') != ''
         run: |
+          if [[ ! -s encrypted/test.cms ]]; then
+            for log in "$RUNNER_TEMP"/work/UniXNU/out/sheng/*/sheng_macos/logs/*.log; do
+              [[ -f "$log" ]] || continue
+              if grep -qE 'error:|Traceback|Undefined symbols' "$log"; then
+                echo "=== ${log##*/} ===" >> build.log
+                grep -E -C 5 'error:|Traceback|Undefined symbols' "$log" >> build.log || true
+              fi
+            done
+          fi
           "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -binary -aes-256-cbc -in build.log -outform DER -out encrypted/log.cms recipient.pem
           cd encrypted && shasum -a 256 * > SHA256SUMS
       - uses: actions/upload-artifact@v4
