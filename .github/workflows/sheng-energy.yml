@@ -159,6 +159,9 @@ jobs:
           s=s.replace('"data_gib" = 90','"data_gib" = 148').replace('"capacity_bytes" = 124748038144','"capacity_bytes" = 180388626432')
           assert s.count('"ca-free-wakeup=1"')==1
           s=s.replace('"ca-free-wakeup=1"', '"ca-free-wakeup=1", "native-ufs-ah8=15"')
+          assert s.count('"panic_screen" = true') == 1
+          s=s.replace('"panic_screen" = true','"panic_screen" = false')
+          assert tomllib.loads(s)['payload']['panic_screen'] is False
           cfg=tomllib.loads(s)['os_overrides']['macos-27.3-26C5035r']
           assert cfg['userdata']==dict(target_partition='linux',capacity_bytes=168*2**30)
           assert cfg['payload']['runtime']['data_gib']==148
