@@ -47,6 +47,30 @@ jobs:
           data = patch.read_bytes().replace(b' volatile int native_gpu_bundle_system_view = 0;\n static void\n@@', b' volatile int native_gpu_bundle_system_view = 0;\n static int\n@@')
           assert hashlib.sha256(data).hexdigest() == '2e3de6f529188e3485aec0d2fe5178659cf57dfbd7c00add34906b9849cc110f'
           patch.write_bytes(data)
+          import json
+          scripts = pathlib.Path('board/scripts')
+          fixture = scripts / 'legacy-display-26C5035r.json'
+          abi = json.loads(fixture.read_text())
+          key = 'finfoSupportIOSharedQueue'
+          assert 461 not in abi['methods'].values()
+          assert abi['names']['opaque461'] == ['opaque461_202156', 'Ev']
+          abi['methods'][key] = 461
+          abi['prototypes'][key] = 'bool finfoSupportIOSharedQueue()'
+          abi['names'][key] = abi['names'].pop('opaque461')
+          fixture.write_text(json.dumps(abi, indent=1) + '\n')
+          generator = scripts / 'build-gop-legacy-display-27.py'
+          text = generator.read_text()
+          anchor = ' const OriginalLegacySwapRequest *pendingSwapRequest() const {{'
+          assert text.count(anchor) == 1 and 'queuedAfter(' not in text
+          helper = """ const OriginalLegacySwapRequest *queuedAfter(const OriginalLegacySwapRequest *request) const {{
+            if(!request)return nullptr;
+            const OriginalLegacySwapRequest *next=nullptr;
+            memcpy(&next,reinterpret_cast<const unsigned char *>(request)+{R['next']},sizeof(next));return next;
+           }}
+          """
+          text = text.replace(anchor, helper + anchor)
+          compile(text, str(generator), 'exec')
+          generator.write_text(text)
           PY
       - name: Build XNU from source
         working-directory: core
