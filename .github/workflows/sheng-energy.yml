@@ -92,7 +92,7 @@ jobs:
           board="$work/UniXNU-sheng"
           compat=25d8b33d33b6cc6dc2d2e89f2f6f9289558c9116
           git -C "$board" fetch -q --depth=1 https://github.com/zus12873/UniXNU-sheng.git "$compat"
-          git -C "$board" restore --source="$compat" --worktree -- package/{KeyStoreProbe.cpp,AksDiagExport.h,KeyboardProbe.cpp,KeyboardLink.h,KeyboardTrace.h,KeyboardCover.cpp,KeyboardService.h} patches/xnu-12377/sheng-cpu-sched-ccidx.patch
+          git -C "$board" restore --source="$compat" --worktree -- package/{KeyStoreProbe.cpp,AksDiagExport.h,KeyboardProbe.cpp,KeyboardLink.h,KeyboardTrace.h,KeyboardCover.cpp,KeyboardService.h,Wn8030.c,Wn8030.h} patches/xnu-12377/sheng-cpu-sched-ccidx.patch
           printf '\n%s\n' sheng-cpu-sched-ccidx.patch >> "$board/patches/xnu-12377/series"
           grep -q 'void native_aks_call_detail' "$board/package/KeyStoreProbe.cpp"
           grep -q 'void sheng_kb_backlight_apply' "$board/package/KeyboardProbe.cpp"
