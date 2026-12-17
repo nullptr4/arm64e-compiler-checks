@@ -96,6 +96,7 @@ jobs:
           printf '\n%s\n' sheng-cpu-sched-ccidx.patch >> "$board/patches/xnu-12377/series"
           grep -q 'void native_aks_call_detail' "$board/package/KeyStoreProbe.cpp"
           grep -q 'void sheng_kb_backlight_apply' "$board/package/KeyboardProbe.cpp"
+          git -C "$board" restore --source="$compat" --worktree -- package ':(exclude)package/SourceStorage.cpp' ':(exclude)package/CpuFreqProbe.cpp' ':(exclude)package/CpuFreqSnapshot.h' ':(exclude)package/WifiProbe.cpp' ':(exclude)package/ShengPowerBus.h' scripts/build-gop-legacy-display-27.py scripts/build-ath12k-wifi.py scripts/prepare-sheng-stock-audio.py scripts/sheng_cs35_firmware.py scripts/sheng_stock_audio.py
           pin UniXNU-sheng/drivers/ShengUfs zus12873/ShengUfs e4bff387a000764cef28fe9b5b56931f844a2d51
           pin UniXNU/drivers/RamBlock zus12873/RamBlock e073e0609c52d11b3e5980c9dc606ab11c2841c0
           git -C "$work/UniXNU" apply --exclude='docs/*' "$PWD/bundle/patches/core.patch"
